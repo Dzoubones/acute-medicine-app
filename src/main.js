@@ -11,7 +11,10 @@ import { mrcpSet1 } from './mrcp-set1.js';
 import { TAKE_GROUPS, TAKE_PRESENTATIONS, TIMER_PRESETS, createTimer, formatDuration, newTakeSession, pauseTimer, resumeTimer, timerRemaining, toggleTakeStep } from './clinical-tools.js';
 
 const SITE = 'https://www.acutemedicaltake.org';
+const AMT_MRCP_SITE = 'https://www.amtmrcp.com';
+const AMT_MRCP_PROMOTION_API = 'https://www.amtmrcp.com/api/promotions/amt-pro/prepare';
 const REVIEW_DATE = '12 September 2026';
+const AMT_PRO_PRODUCT_ID = 'uk.acutemedicine.acutemedicaltake.pro.lifetime';
 const NativeFeatures = registerPlugin('AMTNativeFeatures');
 const app = document.querySelector('#app');
 
@@ -24,6 +27,10 @@ const sections = [
   { id: 'electrolytes', title: 'Electrolytes', subtitle: 'Hyponatraemia, hyperkalaemia and electrolyte pathways', icon: '±' },
   { id: 'gastrointestinal', title: 'Gastrointestinal', subtitle: 'GI bleeding, liver disease and acute GI presentations', icon: '≋' },
   { id: 'critical-care', title: 'Critical Care', subtitle: 'Deterioration, shock, escalation and organ support', icon: '✚' },
+  { id: 'oncology', title: 'Oncology', siteCategory: 'Oncological emergencies', subtitle: 'Cancer emergencies, treatment complications and urgent oncology care', icon: '✦' },
+  { id: 'renal', title: 'Renal', siteCategory: 'Renal & metabolic', subtitle: 'AKI, dialysis, renal emergencies and kidney disease', icon: '◈' },
+  { id: 'dermatology', title: 'Dermatology', subtitle: 'Acute rashes, severe skin disease and dermatological emergencies', icon: '◉' },
+  { id: 'toxicology', title: 'Toxicology', subtitle: 'Poisoning, overdose, antidotes and toxicological emergencies', icon: '⚗' },
   { id: 'calculators', title: 'Calculators', subtitle: 'Clinical scores and acute medicine calculators', icon: '#' },
   { id: 'mrcp', title: 'AMT Pro / MRCP', subtitle: 'Starter questions and progress tracking', icon: 'A+' }
 ];
@@ -38,6 +45,13 @@ let score = 0;
 let answered = false;
 let notesUnlocked = false;
 let notesText = '';
+let proEntitled = false;
+let proProduct = { available: false, displayPrice: '', displayName: 'AMT Pro Lifetime' };
+let proMessage = '';
+let proBusy = false;
+let promotionMessage = '';
+let promotionBusy = false;
+let pendingProTab = 'pro-content';
 let ticker;
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -49,6 +63,27 @@ async function loadState() {
   favourites = new Set(await readJSON('amt-favourites', []));
   takeSession = await readJSON('amt-take-session-v1', null);
   activeTimer = await readJSON('amt-active-timer-v1', null);
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await NativeFeatures.getAMTProStatus();
+      proEntitled = Boolean(status.entitled);
+      proProduct = { ...proProduct, ...status };
+    } catch (_) {
+      proProduct.message = 'AMT Pro is temporarily unavailable. Please try again.';
+    }
+  }
+}
+
+function navigateTo(tab) {
+  const protectedTabs = new Set(['take', 'notes', 'pro-content']);
+  if (!proEntitled && protectedTabs.has(tab)) {
+    pendingProTab = tab;
+    currentTab = 'pro';
+  } else {
+    currentTab = tab;
+  }
+  selectedOffline = null;
+  render();
 }
 
 async function shareWidgetState() {
@@ -75,7 +110,7 @@ function sectionCard(section) {
 }
 
 function homeView() {
-  return `${header()}<main class="content"><section class="hero"><span class="hero-kicker">Bundled native companion · works offline</span><h2>Acute medicine, organised for the take.</h2><p>Use device-only checklists, timers and offline summaries. Open the complete website separately when required.</p><div class="hero-actions"><button class="primary" data-tab="take">Start AMT Take Mode</button><button class="secondary" id="open-site">Open complete live website ↗</button></div></section><section class="quick-grid"><button class="quick danger" data-tab="offline"><span>⚡</span><b>Offline</b></button><button class="quick" data-tab="timers"><span>◷</span><b>Timers</b></button><button class="quick" data-tab="saved"><span>★</span><b>Favourites</b></button><button class="quick pro" data-tab="pro"><span>A+</span><b>AMT Pro</b></button></section><div class="section-heading"><div><span class="eyebrow">BUNDLED NAVIGATOR</span><h3>Clinical pathways</h3></div></div><section class="card-list">${sections.slice(0, 8).map(sectionCard).join('')}</section>${governanceBox()}</main>`;
+  return `${header()}<main class="content"><section class="hero"><span class="hero-kicker">Bundled native companion · works offline</span><h2>Acute medicine, organised for the take.</h2><p>Use device-only checklists, timers and offline summaries. Open the complete website separately when required.</p><div class="hero-actions"><button class="primary" data-tab="take">Start AMT Take Mode</button><button class="secondary" id="open-site">Open complete live website ↗</button></div></section><section class="quick-grid"><button class="quick danger" data-tab="offline"><span>⚡</span><b>Offline</b></button><button class="quick" data-tab="timers"><span>◷</span><b>Timers</b></button><button class="quick" data-tab="saved"><span>★</span><b>Favourites</b></button><button class="quick pro" data-tab="pro"><span>A+</span><b>AMT Pro</b></button></section><div class="section-heading"><div><span class="eyebrow">BUNDLED NAVIGATOR</span><h3>Clinical pathways</h3></div></div><section class="card-list">${sections.slice(0, 12).map(sectionCard).join('')}</section>${governanceBox()}</main>`;
 }
 
 function savedView() {
@@ -107,7 +142,7 @@ function takeView() {
 function timersView() {
   const remaining = timerRemaining(activeTimer);
   const active = activeTimer ? `<section class="active-timer"><span class="eyebrow">${activeTimer.status.toUpperCase()}</span><h2>${escapeHTML(activeTimer.title)}</h2><div class="timer-clock" id="timer-clock">${formatDuration(remaining)}</div><p>Next user-defined review point: ${activeTimer.targetAt ? new Date(activeTimer.targetAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Paused'}</p><div class="timer-actions">${activeTimer.status === 'running' ? '<button class="secondary" id="pause-timer">Pause</button>' : '<button class="secondary" id="resume-timer">Resume</button>'}<button class="secondary" id="reset-timer">Reset</button><button class="destructive" id="cancel-timer">Cancel</button></div></section>` : '';
-  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">MANUAL · LOCAL ONLY</span><h2>Clinical timers</h2><p>You must start every timer. Optional local alerts do not replace clinical monitoring.</p></div>${active}<section class="timer-presets">${TIMER_PRESETS.map(item => `<article class="timer-card"><div><b>${item.title}</b><small>${item.source}<br>${item.version}</small></div><label>Review minutes<input type="number" min="1" max="720" value="${item.minutes}" data-timer-minutes="${item.id}" aria-label="${item.title} review minutes"></label><button class="primary" data-start-timer="${item.id}">Start manually</button>${item.url ? `<button class="link-button" data-url="${item.url}">View referenced guidance ↗</button>` : ''}</article>`).join('')}</section>${governanceBox()}</main>`;
+  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">MANUAL · LOCAL ONLY</span><h2>Clinical timers</h2><p>You must start every timer. One timer is included free; AMT Pro unlocks the complete set. Optional local alerts do not replace clinical monitoring.</p></div>${active}<section class="timer-presets">${TIMER_PRESETS.map((item, index) => { const locked = !proEntitled && index > 0; return `<article class="timer-card ${locked ? 'locked' : ''}"><div><b>${item.title}</b><small>${item.source}<br>${item.version}</small></div>${locked ? '<div class="pro-lock">A+ AMT Pro</div><button class="secondary" data-unlock-pro="timers">Unlock complete timer set</button>' : `<label>Review minutes<input type="number" min="1" max="720" value="${item.minutes}" data-timer-minutes="${item.id}" aria-label="${item.title} review minutes"></label><button class="primary" data-start-timer="${item.id}">Start manually</button>`}${item.url ? `<button class="link-button" data-url="${item.url}">View referenced guidance ↗</button>` : ''}</article>`; }).join('')}</section>${governanceBox()}</main>`;
 }
 
 function notesView() {
@@ -116,13 +151,22 @@ function notesView() {
   return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">UNLOCKED FOR THIS SESSION</span><h2>Personal notes</h2><p>Encrypted with CryptoKit; the key is held in Keychain.</p></div><div class="warning compact"><b>Do not enter identifiable patient information.</b></div><textarea id="secure-notes" class="notes-field" maxlength="12000" autocomplete="off" spellcheck="true" aria-label="Encrypted personal notes">${escapeHTML(notesText)}</textarea><div class="danger-actions"><button class="primary" id="save-notes">Encrypt and save</button><button class="destructive" id="delete-notes">Permanently delete all notes</button></div></main>`;
 }
 
-function proView() {
+function proContentView() {
   const q = mrcpSet1[currentQuestion];
   return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">AMT PRO · STARTER SET</span><h2>Question ${currentQuestion + 1} of ${mrcpSet1.length}</h2><p>Score ${score}/${mrcpSet1.length}</p></div><div class="question-card"><div class="question-topic">${q.topic}</div><p class="question-stem">${q.stem}</p><div class="answer-list">${q.options.map((option, index) => `<button class="answer-btn" data-answer="${index}" ${answered ? 'disabled' : ''}><span>${String.fromCharCode(65 + index)}</span>${option}</button>`).join('')}</div><div id="answer-feedback"></div></div><div class="pro-actions"><button class="secondary" data-live-topic="${q.pathway}">Review complete pathway ↗</button>${answered ? `<button class="primary" id="next-question">${currentQuestion === mrcpSet1.length - 1 ? 'Restart set' : 'Next question'}</button>` : ''}</div>${governanceBox()}</main>`;
 }
 
+function proView() {
+  if (proEntitled) {
+    return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">AMT PRO LIFETIME</span><h2>AMT Pro is unlocked</h2><p>Your lifetime purchase is active on this Apple Account.</p></section><section class="mrcp-promotion" aria-labelledby="mrcp-promotion-title"><span class="eyebrow">PURCHASER BENEFIT</span><h3 id="mrcp-promotion-title">12 months of AMT MRCP All Access</h3><p>Includes Part 1 and Part 2. Apple verifies your AMT Pro Lifetime purchase, then you sign in to the AMT MRCP account that should receive the year.</p><ul><li>Previous purchasers are included</li><li>Existing MRCP access is extended by 365 days after its current end date</li><li>One benefit per verified original Apple purchase · no automatic renewal</li></ul><button class="primary" id="claim-mrcp" ${promotionBusy ? 'disabled' : ''}>${promotionBusy ? 'Verifying with Apple…' : 'Claim 12 months AMT MRCP'}</button></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}${promotionMessage ? `<div class="purchase-message" role="status">${escapeHTML(promotionMessage)}</div>` : ''}<section class="pro-feature-list"><button data-tab="take"><b>AMT Take Mode</b><span>Open structured acute take workspace ›</span></button><button data-tab="timers"><b>Complete clinical timers</b><span>Open every timer preset ›</span></button><button data-tab="notes"><b>Encrypted personal notes</b><span>Open Face ID-secured notes ›</span></button><button data-tab="pro-content"><b>AMT Pro starter questions</b><span>Open MRCP Part 2 question set ›</span></button></section><button class="secondary" id="restore-pro">Restore Purchases</button></main>`;
+  }
+  const price = proProduct.displayPrice ? ` · ${escapeHTML(proProduct.displayPrice)}` : '';
+  const availability = proProduct.available ? 'One payment. Lifetime access.' : (proProduct.message || 'Checking App Store availability…');
+  return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">ONE-OFF PURCHASE</span><h2>Unlock AMT Pro Lifetime</h2><p>${escapeHTML(availability)}</p></section><section class="pro-feature-list" aria-label="AMT Pro features"><div><span>✓</span><p><b>12 months AMT MRCP All Access</b><small>Part 1 and Part 2, activated with your AMT MRCP account</small></p></div><div><span>✓</span><p><b>AMT Take Mode</b><small>Structured, device-only acute take workspace</small></p></div><div><span>✓</span><p><b>Complete clinical timer set</b><small>All manual review timer presets</small></p></div><div><span>✓</span><p><b>Unlimited favourites</b><small>Keep every pathway you need close at hand</small></p></div><div><span>✓</span><p><b>Encrypted personal notes</b><small>Face ID, Touch ID or passcode protected</small></p></div><div><span>✓</span><p><b>AMT Pro starter questions</b><small>MRCP Part 2 practice with explanations</small></p></div></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}<button class="primary purchase-button" id="purchase-pro" ${!proProduct.available || proBusy ? 'disabled' : ''}>${proBusy ? 'Contacting App Store…' : `Unlock AMT Pro${price}`}</button><button class="secondary" id="restore-pro" ${proBusy ? 'disabled' : ''}>Restore Purchases</button><p class="purchase-footnote">Payment is charged securely by Apple. This is a non-consumable purchase and can be restored on devices using the same Apple Account. The MRCP benefit is limited to one claim per verified original purchase and does not renew automatically.</p></main>`;
+}
+
 function moreView() {
-  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">APP-EXCLUSIVE TOOLS</span><h2>More</h2></div><section class="menu-list"><button data-tab="notes"><b>Face ID-secured notes</b><span>Encrypted device-only notes ›</span></button><button data-tab="pro"><b>AMT Pro</b><span>MRCP Part 2 starter questions ›</span></button><button id="open-site-more"><b>Complete live website ↗</b><span>Securely opens acutemedicaltake.org in the in-app browser</span></button><div><b>Siri and widgets</b><span>Quick pathways, emergencies, favourites and timer actions are available from iOS.</span></div><div><b>Version</b><span>1.0.0 (2) review build</span></div></section>${governanceBox()}</main>`;
+  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">APP-EXCLUSIVE TOOLS</span><h2>More</h2></div><section class="menu-list"><button data-tab="notes"><b>Face ID-secured notes ${proEntitled ? '' : '· AMT Pro'}</b><span>Encrypted device-only notes ›</span></button><button data-tab="pro"><b>AMT Pro ${proEntitled ? '· Unlocked' : 'Lifetime'}</b><span>${proEntitled ? 'Manage features and claim the MRCP year' : 'See features, price and purchase options'} ›</span></button><button id="open-site-more"><b>Complete live website ↗</b><span>Securely opens acutemedicaltake.org in the in-app browser</span></button><div><b>Siri and widgets</b><span>Quick pathways, emergencies, favourites and timer actions are available from iOS.</span></div><div><b>Version</b><span>1.0.0 (9) App Store review build</span></div></section>${governanceBox()}</main>`;
 }
 
 function bottomNav() {
@@ -142,8 +186,49 @@ async function openURL(url) {
 
 async function openLive(sectionId = '') {
   await safeHaptic();
-  const label = sections.find(item => item.id === sectionId)?.title || sectionId;
+  const section = sections.find(item => item.id === sectionId);
+  const label = section?.siteCategory || section?.title || sectionId;
   await openURL(label ? `${SITE}/?amt_section=${encodeURIComponent(label)}` : SITE);
+}
+
+async function openMRCPClaim(signedTransaction = '') {
+  if (!Capacitor.isNativePlatform() || promotionBusy) return false;
+  promotionBusy = true;
+  promotionMessage = '';
+  render();
+  try {
+    let transaction = signedTransaction;
+    if (!transaction) {
+      const entitlement = await NativeFeatures.getAMTProPromotionTransaction();
+      transaction = entitlement.signedTransaction || '';
+    }
+    if (!transaction) throw new Error('Apple could not provide the verified purchase. Use Restore Purchases and try again.');
+
+    const response = await fetch(AMT_MRCP_PROMOTION_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signedTransaction: transaction })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (result.code === 'ALREADY_CLAIMED') throw new Error('This AMT Pro purchase has already claimed its 12-month MRCP benefit.');
+      throw new Error(result.error || 'The MRCP claim could not be prepared. Please try again.');
+    }
+
+    const claimURL = new URL(result.claimUrl);
+    if (claimURL.origin !== AMT_MRCP_SITE || claimURL.pathname !== '/amt-pro-claim') {
+      throw new Error('The MRCP claim link was invalid. Please try again.');
+    }
+    promotionMessage = 'Purchase verified. Sign in to AMT MRCP to activate your 12 months.';
+    await openURL(claimURL.href);
+    return true;
+  } catch (error) {
+    promotionMessage = error?.message || 'The MRCP claim could not be prepared. Please try again.';
+    return false;
+  } finally {
+    promotionBusy = false;
+    render();
+  }
 }
 
 async function saveFavourites() { await writeJSON('amt-favourites', [...favourites]); await shareWidgetState(); }
@@ -168,7 +253,7 @@ function routeFromURL(url) {
     const route = parsed.protocol === 'acutemedicaltake:' ? parsed.hostname || parsed.pathname.replace('/', '') : parsed.searchParams.get('amt_section') || '';
     const value = route.toLowerCase();
     if (value.includes('timer')) currentTab = 'timers';
-    else if (value.includes('take')) currentTab = 'take';
+    else if (value.includes('take')) currentTab = proEntitled ? 'take' : 'pro';
     else if (value.includes('offline') || value.includes('emerg')) currentTab = 'offline';
     else if (value.includes('favourite') || value.includes('saved')) currentTab = 'saved';
     else if (value.includes('sepsis')) { currentTab = 'offline'; selectedOffline = 'sepsis'; }
@@ -178,13 +263,31 @@ function routeFromURL(url) {
 }
 
 function attachEvents() {
-  document.querySelectorAll('[data-tab]').forEach(element => element.addEventListener('click', async () => { await safeHaptic(); currentTab = element.dataset.tab; selectedOffline = null; render(); }));
+  document.querySelectorAll('[data-tab]').forEach(element => element.addEventListener('click', async () => { await safeHaptic(); navigateTo(element.dataset.tab); }));
   document.querySelectorAll('[data-open]').forEach(element => element.addEventListener('click', () => openLive(element.dataset.open)));
   document.querySelectorAll('[data-live-topic]').forEach(element => element.addEventListener('click', () => openLive(element.dataset.liveTopic)));
   document.querySelectorAll('[data-url]').forEach(element => element.addEventListener('click', () => openURL(element.dataset.url)));
   document.querySelectorAll('[data-offline]').forEach(element => element.addEventListener('click', () => { selectedOffline = element.dataset.offline; render(); }));
   document.querySelector('[data-offline-back]')?.addEventListener('click', () => { selectedOffline = null; render(); });
-  document.querySelectorAll('[data-save]').forEach(element => element.addEventListener('click', async () => { const id = element.dataset.save; favourites.has(id) ? favourites.delete(id) : favourites.add(id); await saveFavourites(); render(); }));
+  document.querySelectorAll('[data-save]').forEach(element => element.addEventListener('click', async () => {
+    const id = element.dataset.save;
+    if (!favourites.has(id) && !proEntitled && favourites.size >= 3) {
+      pendingProTab = 'saved';
+      currentTab = 'pro';
+      proMessage = 'AMT Pro unlocks unlimited favourites. Your first three remain available free.';
+      render();
+      return;
+    }
+    favourites.has(id) ? favourites.delete(id) : favourites.add(id);
+    await saveFavourites();
+    render();
+  }));
+  document.querySelectorAll('[data-unlock-pro]').forEach(element => element.addEventListener('click', () => {
+    pendingProTab = element.dataset.unlockPro || 'pro-content';
+    currentTab = 'pro';
+    proMessage = '';
+    render();
+  }));
   document.querySelector('#start-take')?.addEventListener('click', async () => { takeSession = newTakeSession(document.querySelector('#presentation').value); await persistTake(); render(); });
   document.querySelectorAll('[data-take-step]').forEach(element => element.addEventListener('click', async () => { takeSession = toggleTakeStep(takeSession, element.dataset.takeStep); await persistTake(); render(); }));
   document.querySelector('#reset-take')?.addEventListener('click', async () => { if (!confirm('Reset every checklist item and timestamp?')) return; takeSession = newTakeSession(takeSession.presentation); await persistTake(); render(); });
@@ -197,6 +300,46 @@ function attachEvents() {
   document.querySelector('#unlock-notes')?.addEventListener('click', async () => { try { await NativeFeatures.authenticate({ reason: 'Unlock your encrypted Acute Medical Take notes' }); const result = await NativeFeatures.loadSecureNotes(); notesText = result.text || ''; notesUnlocked = true; render(); } catch (_) { alert('Notes remain locked. Authentication was cancelled or is unavailable.'); } });
   document.querySelector('#save-notes')?.addEventListener('click', async () => { notesText = document.querySelector('#secure-notes').value; await NativeFeatures.saveSecureNotes({ text: notesText }); alert('Notes encrypted and saved on this device.'); });
   document.querySelector('#delete-notes')?.addEventListener('click', async () => { if (!confirm('Permanently delete all encrypted notes? This cannot be undone.')) return; await NativeFeatures.deleteSecureNotes(); notesText = ''; notesUnlocked = false; render(); });
+  document.querySelector('#claim-mrcp')?.addEventListener('click', () => openMRCPClaim());
+  document.querySelector('#purchase-pro')?.addEventListener('click', async () => {
+    if (!Capacitor.isNativePlatform() || proBusy) return;
+    proBusy = true;
+    proMessage = '';
+    render();
+    try {
+      const result = await NativeFeatures.purchaseAMTPro({ productID: AMT_PRO_PRODUCT_ID });
+      if (result.entitled) {
+        proEntitled = true;
+        proMessage = 'Purchase complete. AMT Pro is unlocked.';
+        await openMRCPClaim(result.signedTransaction || '');
+        navigateTo(pendingProTab);
+      } else {
+        proMessage = result.status === 'pending' ? 'Purchase pending approval. AMT Pro will unlock when Apple confirms it.' : 'Purchase cancelled. You have not been charged.';
+      }
+    } catch (error) {
+      proMessage = error?.message || 'The purchase could not be completed. Please try again.';
+    } finally {
+      proBusy = false;
+      render();
+    }
+  });
+  document.querySelector('#restore-pro')?.addEventListener('click', async () => {
+    if (!Capacitor.isNativePlatform() || proBusy) return;
+    proBusy = true;
+    proMessage = '';
+    render();
+    try {
+      const result = await NativeFeatures.restoreAMTPro();
+      proEntitled = Boolean(result.entitled);
+      proMessage = proEntitled ? 'Purchase restored. AMT Pro is unlocked.' : 'No previous AMT Pro purchase was found for this Apple Account.';
+      if (proEntitled) await openMRCPClaim(result.signedTransaction || '');
+    } catch (error) {
+      proMessage = error?.message || 'Purchases could not be restored. Please try again.';
+    } finally {
+      proBusy = false;
+      render();
+    }
+  });
   document.querySelectorAll('[data-answer]').forEach(element => element.addEventListener('click', () => { if (answered) return; answered = true; const selected = Number(element.dataset.answer); const q = mrcpSet1[currentQuestion]; if (selected === q.answer) score += 1; render(); const feedback = document.querySelector('#answer-feedback'); if (feedback) feedback.innerHTML = `<div class="feedback ${selected === q.answer ? 'correct' : 'incorrect'}"><b>${selected === q.answer ? 'Correct' : `Best answer: ${String.fromCharCode(65 + q.answer)}`}</b><p>${q.explanation}</p></div>`; }));
   document.querySelector('#next-question')?.addEventListener('click', () => { currentQuestion = (currentQuestion + 1) % mrcpSet1.length; if (!currentQuestion) score = 0; answered = false; render(); });
   document.querySelector('#open-site')?.addEventListener('click', () => openLive());
@@ -207,7 +350,7 @@ function attachEvents() {
 
 function render() {
   clearInterval(ticker);
-  const views = { home: homeView, take: takeView, timers: timersView, search: searchView, saved: savedView, offline: offlineView, notes: notesView, pro: proView, more: moreView };
+  const views = { home: homeView, take: takeView, timers: timersView, search: searchView, saved: savedView, offline: offlineView, notes: notesView, pro: proView, 'pro-content': proContentView, more: moreView };
   app.innerHTML = `<div class="app-shell">${ipadSidebar()}<div class="app-main">${(views[currentTab] || homeView)()}${bottomNav()}</div></div>`;
   attachEvents();
   if (currentTab === 'timers' && activeTimer?.status === 'running') ticker = setInterval(() => { const clock = document.querySelector('#timer-clock'); if (clock) clock.textContent = formatDuration(timerRemaining(activeTimer)); }, 1000);

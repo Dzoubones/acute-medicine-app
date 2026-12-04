@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
-import WatchConnectivity
+import StoreKit
 import WidgetKit
 
 @objc(AMTNativeFeaturesPlugin)
@@ -16,12 +16,17 @@ final class AMTNativeFeaturesPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveSecureNotes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteSecureNotes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updateSharedState", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "consumePendingRoute", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "consumePendingRoute", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getAMTProStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "purchaseAMTPro", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "restoreAMTPro", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getAMTProPromotionTransaction", returnType: CAPPluginReturnPromise)
     ]
 
     private let appGroup = "group.uk.acutemedicine.acutemedicaltake.shared"
     private let keyAccount = "encrypted-notes-key-v1"
     private let keyService = "uk.acutemedicine.acutemedicaltake.secure-notes"
+    private let amtProProductID = "uk.acutemedicine.acutemedicaltake.pro.lifetime"
     private var unlockedUntil = Date.distantPast
 
     @objc func authenticate(_ call: CAPPluginCall) {
@@ -84,12 +89,6 @@ final class AMTNativeFeaturesPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults?.set(favourites, forKey: "favourites")
         defaults?.set(timer, forKey: "activeTimer")
         WidgetCenter.shared.reloadAllTimelines()
-        if WCSession.isSupported() {
-            let session = WCSession.default
-            session.delegate = AMTWatchSessionDelegate.shared
-            session.activate()
-            try? session.updateApplicationContext(["favourites": favourites, "activeTimer": timer ?? [:]])
-        }
         call.resolve()
     }
 
@@ -98,6 +97,111 @@ final class AMTNativeFeaturesPlugin: CAPPlugin, CAPBridgedPlugin {
         let route = defaults?.string(forKey: "pendingRoute") ?? ""
         defaults?.removeObject(forKey: "pendingRoute")
         call.resolve(["route": route])
+    }
+
+    @objc func getAMTProStatus(_ call: CAPPluginCall) {
+        Task {
+            do {
+                let product = try await amtProProduct()
+                let entitled = await hasAMTProEntitlement()
+                call.resolve([
+                    "available": true,
+                    "entitled": entitled,
+                    "productID": product.id,
+                    "displayName": product.displayName,
+                    "displayPrice": product.displayPrice
+                ])
+            } catch {
+                call.resolve([
+                    "available": false,
+                    "entitled": await hasAMTProEntitlement(),
+                    "productID": amtProProductID,
+                    "message": "AMT Pro is temporarily unavailable. Please try again."
+                ])
+            }
+        }
+    }
+
+    @objc func purchaseAMTPro(_ call: CAPPluginCall) {
+        Task {
+            do {
+                let product = try await amtProProduct()
+                switch try await product.purchase() {
+                case .success(let verification):
+                    guard case .verified(let transaction) = verification else {
+                        call.reject("The App Store could not verify this purchase.")
+                        return
+                    }
+                    let signedTransaction = verification.jwsRepresentation
+                    await transaction.finish()
+                    call.resolve([
+                        "entitled": true,
+                        "status": "purchased",
+                        "signedTransaction": signedTransaction
+                    ])
+                case .pending:
+                    call.resolve(["entitled": false, "status": "pending"])
+                case .userCancelled:
+                    call.resolve(["entitled": false, "status": "cancelled"])
+                @unknown default:
+                    call.reject("The App Store returned an unknown purchase result.")
+                }
+            } catch {
+                call.reject("Unable to complete the purchase. Please try again.", nil, error)
+            }
+        }
+    }
+
+    @objc func restoreAMTPro(_ call: CAPPluginCall) {
+        Task {
+            do {
+                try await AppStore.sync()
+                if let entitlement = await amtProEntitlement() {
+                    call.resolve([
+                        "entitled": true,
+                        "signedTransaction": entitlement.signedTransaction
+                    ])
+                } else {
+                    call.resolve(["entitled": false])
+                }
+            } catch {
+                call.reject("Unable to restore purchases. Please try again.", nil, error)
+            }
+        }
+    }
+
+    @objc func getAMTProPromotionTransaction(_ call: CAPPluginCall) {
+        Task {
+            guard let entitlement = await amtProEntitlement() else {
+                call.reject("No verified AMT Pro Lifetime purchase was found for this Apple Account.")
+                return
+            }
+            call.resolve([
+                "entitled": true,
+                "signedTransaction": entitlement.signedTransaction
+            ])
+        }
+    }
+
+    private func amtProProduct() async throws -> Product {
+        guard let product = try await Product.products(for: [amtProProductID]).first else {
+            throw StoreError.productUnavailable
+        }
+        return product
+    }
+
+    private func amtProEntitlement() async -> (transaction: Transaction, signedTransaction: String)? {
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            if transaction.productID == amtProProductID && transaction.revocationDate == nil {
+                return (transaction, result.jwsRepresentation)
+            }
+        }
+        return nil
+    }
+
+    private func hasAMTProEntitlement() async -> Bool {
+        await amtProEntitlement() != nil
     }
 
     private func isUnlocked(_ call: CAPPluginCall) -> Bool {
@@ -123,10 +227,4 @@ final class AMTNativeFeaturesPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 private enum NotesError: Error { case encryptionFailed, keychainFailed }
-
-final class AMTWatchSessionDelegate: NSObject, WCSessionDelegate {
-    static let shared = AMTWatchSessionDelegate()
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
-    func sessionDidBecomeInactive(_ session: WCSession) {}
-    func sessionDidDeactivate(_ session: WCSession) { session.activate() }
-}
+private enum StoreError: Error { case productUnavailable }

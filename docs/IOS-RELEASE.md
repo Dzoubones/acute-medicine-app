@@ -6,11 +6,11 @@
 - Bundle identifier: `uk.acutemedicine.acutemedicaltake`
 - Display name: `Acute Medical Take`
 - Version: `1.0.0`
-- Build number: `2`
+- Build number: `9`
 - Minimum iOS version: `15.0`
 - Primary content: bundled application assets, available offline
 - Optional live reference: `https://www.acutemedicaltake.org` through Capacitor Browser
-- Extension IDs: `uk.acutemedicine.acutemedicaltake.widgets`, `uk.acutemedicine.acutemedicaltake.watch`, and `uk.acutemedicine.acutemedicaltake.watch.extension`
+- Extension ID: `uk.acutemedicine.acutemedicaltake.widgets`
 - App Group: `group.uk.acutemedicine.acutemedicaltake.shared`
 - Package manager: Swift Package Manager
 
@@ -29,7 +29,7 @@ credential is stored in the project.
 6. Keep the bundle identifier as `uk.acutemedicine.acutemedicaltake` if that
    identifier is already registered in the Apple Developer account.
 7. Configure the identifiers and App Group in `apple-developer-configuration.md`.
-8. Test on a physical iPhone and paired Watch as well as iPhone/iPad simulators.
+8. Test on a physical iPhone and iPhone/iPad simulators. Apple Watch support is deferred to the next release.
 
 ## Required release checks
 
@@ -52,5 +52,5 @@ credential is stored in the project.
 5. Release first through TestFlight, complete device testing, and only then
    submit for App Review.
 
-Build 2 has not been signed, uploaded or submitted to Apple. Follow the approval
-gate and test status in `ios-build-2-review.md`.
+Build 9 has not been signed, uploaded or submitted to Apple. Deploy and verify
+the matching AMT MRCP purchaser-benefit backend before distributing this build.

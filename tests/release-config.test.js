@@ -11,17 +11,42 @@ test('production starts bundled assets and has no remote server URL', () => {
   assert.doesNotMatch(config, /url\s*:\s*['"]https:\/\/www\.acutemedicaltake\.org/);
 });
 
-test('build 2 removes the armv7 installability gate', () => {
+test('build 9 removes the armv7 installability gate', () => {
   assert.doesNotMatch(plist, /<string>armv7<\/string>/);
 });
 
-test('all review targets use the approved bundle namespace and version', () => {
+test('Build 9 contains only the iPhone/iPad app and widget targets', () => {
   assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = uk\.acutemedicine\.acutemedicaltake;/);
   assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = uk\.acutemedicine\.acutemedicaltake\.widgets;/);
-  assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = uk\.acutemedicine\.acutemedicaltake\.watch;/);
-  assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = uk\.acutemedicine\.acutemedicaltake\.watch\.extension;/);
-  assert.equal((project.match(/CURRENT_PROJECT_VERSION = 2;/g) || []).length, 8);
-  assert.equal((project.match(/MARKETING_VERSION = 1\.0\.0;/g) || []).length, 8);
+  assert.doesNotMatch(project, /AMTWatch|watchOS|watchos|Embed Watch Content/);
+  assert.equal((project.match(/CURRENT_PROJECT_VERSION = 9;/g) || []).length, 4);
+  assert.equal((project.match(/MARKETING_VERSION = 1\.0\.0;/g) || []).length, 4);
+});
+
+test('Build 9 has no active WatchConnectivity code or Watch scheme', () => {
+  const nativePlugin = readFileSync('ios/App/App/AMTNativeFeaturesPlugin.swift', 'utf8');
+  assert.doesNotMatch(nativePlugin, /WatchConnectivity|WCSession/);
+  assert.throws(() => readFileSync('ios/App/App.xcodeproj/xcshareddata/xcschemes/AMTWatch.xcscheme', 'utf8'));
+});
+
+test('iOS verification and TestFlight workflows enforce Build 9 without watchOS', () => {
+  const verification = readFileSync('.github/workflows/ios-verify.yml', 'utf8');
+  const testflight = readFileSync('.github/workflows/ios-testflight.yml', 'utf8');
+  assert.match(verification, /CURRENT_PROJECT_VERSION = 9;/);
+  assert.match(verification, /CFBundleVersion[^\n]*\)" = '9'/);
+  assert.doesNotMatch(verification, /-target AMTWatch/);
+  assert.match(testflight, /default: '9'/);
+  assert.match(testflight, /BUILD_NUMBER:.*'9'/);
+});
+
+test('Build 9 retains the four Build 8 specialties and their live categories', () => {
+  const javascript = readFileSync('src/main.js', 'utf8');
+  for (const specialty of ['Oncology', 'Renal', 'Dermatology', 'Toxicology']) {
+    assert.match(javascript, new RegExp(`title: '${specialty}'`));
+  }
+  assert.match(javascript, /siteCategory: 'Oncological emergencies'/);
+  assert.match(javascript, /siteCategory: 'Renal & metabolic'/);
+  assert.match(javascript, /sections\.slice\(0, 12\)/);
 });
 
 test('Face ID copy and App Group entitlements are declared', () => {
