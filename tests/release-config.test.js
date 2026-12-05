@@ -54,3 +54,14 @@ test('Face ID copy and App Group entitlements are declared', () => {
   assert.match(readFileSync('ios/App/App/App.entitlements', 'utf8'), /group\.uk\.acutemedicine\.acutemedicaltake\.shared/);
   assert.match(readFileSync('ios/App/AMTWidgets/AMTWidgets.entitlements', 'utf8'), /group\.uk\.acutemedicine\.acutemedicaltake\.shared/);
 });
+
+test('Android 1.1.0 build 2 bundles the Capacitor app and Play Billing bridge', () => {
+  const activity = readFileSync('android/app/src/main/java/org/acutemedicaltake/app/MainActivity.java', 'utf8');
+  const plugin = readFileSync('android/app/src/main/java/org/acutemedicaltake/app/AMTNativeFeaturesPlugin.java', 'utf8');
+  const gradle = readFileSync('android/app/build.gradle', 'utf8');
+  assert.match(activity, /extends BridgeActivity/);
+  assert.match(activity, /registerPlugin\(AMTNativeFeaturesPlugin\.class\)/);
+  assert.match(gradle, /versionCode 2/);
+  assert.match(gradle, /versionName '1\.1\.0'/);
+  assert.match(plugin, /AMT_PRO_PRODUCT_ID = "amt_pro_lifetime"/);
+});

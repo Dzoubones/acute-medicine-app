@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AcuteMedicalTake" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.AcuteMedicalTake" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:statusBarColor">@color/amt_navy</item>
@@ -10,7 +10,9 @@
         <item name="android:windowBackground">@color/amt_navy</item>
     </style>
 
-    <style name="Theme.AcuteMedicalTake.Starting" parent="Theme.AcuteMedicalTake">
-        <item name="android:windowBackground">@drawable/splash_background</item>
+    <style name="Theme.AcuteMedicalTake.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/amt_navy</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.AcuteMedicalTake</item>
     </style>
 </resources>
