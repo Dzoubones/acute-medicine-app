@@ -40,7 +40,7 @@ The repository now contains a real `android/` project that can be opened directl
 
 - App ID: `org.acutemedicaltake.app`
 - App name: `Acute Medical Take`
-- Version: `1.1.0` (`versionCode 2`)
+- Version: `1.3.0` (`versionCode 5`)
 - Minimum Android: API 26
 - Compile SDK: API 36
 - Target SDK: API 36

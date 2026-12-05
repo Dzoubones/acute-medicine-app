@@ -176,7 +176,7 @@ function proView() {
 function moreView() {
   const nativeExtras = IS_ANDROID ? 'Android notifications and tablet layout' : 'Siri and widgets';
   const nativeExtrasDetail = IS_ANDROID ? 'Local timer alerts and a wide-screen dashboard are available on supported devices.' : 'Quick pathways, emergencies, favourites and timer actions are available from iOS.';
-  const version = IS_ANDROID ? '1.1.0 (2) Google Play build' : '1.1.0 (9) App Store review build';
+  const version = IS_ANDROID ? '1.3.0 (5) Google Play build' : '1.1.0 (9) App Store review build';
   return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">APP-EXCLUSIVE TOOLS</span><h2>More</h2></div><section class="menu-list"><button data-tab="notes"><b>Device-secured notes ${proEntitled ? '' : '· AMT Pro'}</b><span>Encrypted device-only notes ›</span></button><button data-tab="pro"><b>AMT Pro ${proEntitled ? '· Unlocked' : 'Lifetime'}</b><span>${proEntitled ? 'Manage features and claim the MRCP year' : 'See features, price and purchase options'} ›</span></button><button id="open-site-more"><b>Complete live website ↗</b><span>Securely opens acutemedicaltake.org in the in-app browser</span></button><div><b>${nativeExtras}</b><span>${nativeExtrasDetail}</span></div><div><b>Version</b><span>${version}</span></div></section>${governanceBox()}</main>`;
 }
 
