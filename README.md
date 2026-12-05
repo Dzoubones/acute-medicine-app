@@ -40,14 +40,17 @@ The repository now contains a real `android/` project that can be opened directl
 
 - App ID: `org.acutemedicaltake.app`
 - App name: `Acute Medical Take`
-- Version: `1.1.0` (`versionCode 1`)
+- Version: `1.1.0` (`versionCode 2`)
 - Minimum Android: API 26
 - Compile SDK: API 36
 - Target SDK: API 36
-- Java: 17
-- Android Gradle Plugin: 9.3.0
-- Gradle used in CI: 9.5.0
-- HTTPS-only live content from `acutemedicaltake.org`
+- Java: 21
+- Android Gradle Plugin: 8.13.0
+- Gradle used in CI: 8.14.3
+- Bundled offline-first Capacitor interface; no production remote server URL
+- Google Play Billing 9.1 for the `amt_pro_lifetime` one-time product
+- Purchase restoration for previous Google Play purchasers
+- Verified 12-month AMT MRCP Part 1 and Part 2 purchaser benefit
 - Native AMT launcher icon
 - Native splash screen
 - Deep-link intent filters for `acutemedicaltake.org`
@@ -59,7 +62,7 @@ Google Play requires new apps and app updates to target Android 16 / API 36 from
 
 Open the GitHub repository, select **Actions**, then select **Android build** and run the workflow if it is not already running.
 
-The workflow installs Android 16 SDK, JDK 17 and Gradle 9.5, then produces:
+The workflow installs the web dependencies, bundles the Capacitor app, and uses Android 16 SDK, JDK 21 and Gradle 8.14.3 to produce:
 
 - `acute-medical-take-debug-apk` — installable Android APK for testing
 - `acute-medical-take-release-aab-unsigned` — release App Bundle prepared for the later signing step
@@ -107,7 +110,13 @@ The web/native-ready layer already contains the Phase 1/2 work:
 - Starter MRCP Part 2-style questions
 - Answer explanations and pathway-review actions
 
-The current native Android activity provides the installable shell and opens the live AMT website securely. The next integration stage is to bundle the richer Phase 1/2 web shell into the native project so those local features run directly inside the APK.
+The native Android activity now runs the bundled Phase 1/2 web shell directly inside Capacitor. Live clinical-reference pages open only after a user selects a clearly labelled external link.
+
+## Android AMT Pro setup
+
+Create the Google Play one-time product `amt_pro_lifetime` and set its UK base price to £9.99, with local pricing enabled for other markets. The app obtains the customer-facing price from Google Play and never hard-codes it.
+
+The MRCP benefit preparation endpoint verifies the Google Play purchase token through the Android Publisher API. Production requires the matching backend service-account and authenticated Real-time Developer Notifications configuration described in the AMT MRCP deployment notes.
 
 ## Clinical governance
 

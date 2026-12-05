@@ -14,7 +14,14 @@ const SITE = 'https://www.acutemedicaltake.org';
 const AMT_MRCP_SITE = 'https://www.amtmrcp.com';
 const AMT_MRCP_PROMOTION_API = 'https://www.amtmrcp.com/api/promotions/amt-pro/prepare';
 const REVIEW_DATE = '12 September 2026';
-const AMT_PRO_PRODUCT_ID = 'uk.acutemedicine.acutemedicaltake.pro.lifetime';
+const PLATFORM = Capacitor.getPlatform();
+const IS_ANDROID = PLATFORM === 'android';
+const AMT_PRO_IOS_PRODUCT_ID = 'uk.acutemedicine.acutemedicaltake.pro.lifetime';
+const AMT_PRO_ANDROID_PRODUCT_ID = 'amt_pro_lifetime';
+const AMT_PRO_ANDROID_PACKAGE_NAME = 'org.acutemedicaltake.app';
+const AMT_PRO_PRODUCT_ID = IS_ANDROID ? AMT_PRO_ANDROID_PRODUCT_ID : AMT_PRO_IOS_PRODUCT_ID;
+const STORE_NAME = IS_ANDROID ? 'Google Play' : 'Apple';
+const STORE_ACCOUNT = IS_ANDROID ? 'Google Account' : 'Apple Account';
 const NativeFeatures = registerPlugin('AMTNativeFeatures');
 const app = document.querySelector('#app');
 
@@ -146,9 +153,10 @@ function timersView() {
 }
 
 function notesView() {
-  if (!Capacitor.isNativePlatform()) return `${header()}<main class="content"><div class="page-title"><h2>Secured personal notes</h2><p>Available only inside the native iOS app.</p></div></main>`;
-  if (!notesUnlocked) return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">ENCRYPTED · DEVICE ONLY</span><h2>Secured personal notes</h2><p>Protected by Face ID, Touch ID or device passcode. Cloud sync is disabled.</p></div><div class="warning"><b>Do not enter identifiable patient information.</b><p>Notes must not contain names, NHS numbers, dates of birth, addresses or identifiable clinical information.</p></div><button class="primary" id="unlock-notes">Unlock securely</button></main>`;
-  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">UNLOCKED FOR THIS SESSION</span><h2>Personal notes</h2><p>Encrypted with CryptoKit; the key is held in Keychain.</p></div><div class="warning compact"><b>Do not enter identifiable patient information.</b></div><textarea id="secure-notes" class="notes-field" maxlength="12000" autocomplete="off" spellcheck="true" aria-label="Encrypted personal notes">${escapeHTML(notesText)}</textarea><div class="danger-actions"><button class="primary" id="save-notes">Encrypt and save</button><button class="destructive" id="delete-notes">Permanently delete all notes</button></div></main>`;
+  if (!Capacitor.isNativePlatform()) return `${header()}<main class="content"><div class="page-title"><h2>Secured personal notes</h2><p>Available only inside the native app.</p></div></main>`;
+  if (!notesUnlocked) return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">ENCRYPTED · DEVICE ONLY</span><h2>Secured personal notes</h2><p>Protected by device biometrics or passcode. Cloud sync is disabled.</p></div><div class="warning"><b>Do not enter identifiable patient information.</b><p>Notes must not contain names, NHS numbers, dates of birth, addresses or identifiable clinical information.</p></div><button class="primary" id="unlock-notes">Unlock securely</button></main>`;
+  const encryptionDetail = IS_ANDROID ? 'Encrypted with Android Keystore-backed AES-GCM.' : 'Encrypted with CryptoKit; the key is held in Keychain.';
+  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">UNLOCKED FOR THIS SESSION</span><h2>Personal notes</h2><p>${encryptionDetail}</p></div><div class="warning compact"><b>Do not enter identifiable patient information.</b></div><textarea id="secure-notes" class="notes-field" maxlength="12000" autocomplete="off" spellcheck="true" aria-label="Encrypted personal notes">${escapeHTML(notesText)}</textarea><div class="danger-actions"><button class="primary" id="save-notes">Encrypt and save</button><button class="destructive" id="delete-notes">Permanently delete all notes</button></div></main>`;
 }
 
 function proContentView() {
@@ -158,15 +166,18 @@ function proContentView() {
 
 function proView() {
   if (proEntitled) {
-    return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">AMT PRO LIFETIME</span><h2>AMT Pro is unlocked</h2><p>Your lifetime purchase is active on this Apple Account.</p></section><section class="mrcp-promotion" aria-labelledby="mrcp-promotion-title"><span class="eyebrow">PURCHASER BENEFIT</span><h3 id="mrcp-promotion-title">12 months of AMT MRCP All Access</h3><p>Includes Part 1 and Part 2. Apple verifies your AMT Pro Lifetime purchase, then you sign in to the AMT MRCP account that should receive the year.</p><ul><li>Previous purchasers are included</li><li>Existing MRCP access is extended by 365 days after its current end date</li><li>One benefit per verified original Apple purchase · no automatic renewal</li></ul><button class="primary" id="claim-mrcp" ${promotionBusy ? 'disabled' : ''}>${promotionBusy ? 'Verifying with Apple…' : 'Claim 12 months AMT MRCP'}</button></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}${promotionMessage ? `<div class="purchase-message" role="status">${escapeHTML(promotionMessage)}</div>` : ''}<section class="pro-feature-list"><button data-tab="take"><b>AMT Take Mode</b><span>Open structured acute take workspace ›</span></button><button data-tab="timers"><b>Complete clinical timers</b><span>Open every timer preset ›</span></button><button data-tab="notes"><b>Encrypted personal notes</b><span>Open Face ID-secured notes ›</span></button><button data-tab="pro-content"><b>AMT Pro starter questions</b><span>Open MRCP Part 2 question set ›</span></button></section><button class="secondary" id="restore-pro">Restore Purchases</button></main>`;
+    return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">AMT PRO LIFETIME</span><h2>AMT Pro is unlocked</h2><p>Your lifetime purchase is active on this ${STORE_ACCOUNT}.</p></section><section class="mrcp-promotion" aria-labelledby="mrcp-promotion-title"><span class="eyebrow">PURCHASER BENEFIT</span><h3 id="mrcp-promotion-title">12 months of AMT MRCP All Access</h3><p>Includes Part 1 and Part 2. ${STORE_NAME} verifies your AMT Pro Lifetime purchase, then you sign in to the AMT MRCP account that should receive the year.</p><ul><li>Previous purchasers are included</li><li>Existing MRCP access is extended by 365 days after its current end date</li><li>One benefit per verified original store purchase · no automatic renewal</li></ul><button class="primary" id="claim-mrcp" ${promotionBusy ? 'disabled' : ''}>${promotionBusy ? `Verifying with ${STORE_NAME}…` : 'Claim 12 months AMT MRCP'}</button></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}${promotionMessage ? `<div class="purchase-message" role="status">${escapeHTML(promotionMessage)}</div>` : ''}<section class="pro-feature-list"><button data-tab="take"><b>AMT Take Mode</b><span>Open structured acute take workspace ›</span></button><button data-tab="timers"><b>Complete clinical timers</b><span>Open every timer preset ›</span></button><button data-tab="notes"><b>Encrypted personal notes</b><span>Open device-secured notes ›</span></button><button data-tab="pro-content"><b>AMT Pro starter questions</b><span>Open MRCP Part 2 question set ›</span></button></section><button class="secondary" id="restore-pro">Restore Purchases</button></main>`;
   }
   const price = proProduct.displayPrice ? ` · ${escapeHTML(proProduct.displayPrice)}` : '';
-  const availability = proProduct.available ? 'One payment. Lifetime access.' : (proProduct.message || 'Checking App Store availability…');
-  return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">ONE-OFF PURCHASE</span><h2>Unlock AMT Pro Lifetime</h2><p>${escapeHTML(availability)}</p></section><section class="pro-feature-list" aria-label="AMT Pro features"><div><span>✓</span><p><b>12 months AMT MRCP All Access</b><small>Part 1 and Part 2, activated with your AMT MRCP account</small></p></div><div><span>✓</span><p><b>AMT Take Mode</b><small>Structured, device-only acute take workspace</small></p></div><div><span>✓</span><p><b>Complete clinical timer set</b><small>All manual review timer presets</small></p></div><div><span>✓</span><p><b>Unlimited favourites</b><small>Keep every pathway you need close at hand</small></p></div><div><span>✓</span><p><b>Encrypted personal notes</b><small>Face ID, Touch ID or passcode protected</small></p></div><div><span>✓</span><p><b>AMT Pro starter questions</b><small>MRCP Part 2 practice with explanations</small></p></div></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}<button class="primary purchase-button" id="purchase-pro" ${!proProduct.available || proBusy ? 'disabled' : ''}>${proBusy ? 'Contacting App Store…' : `Unlock AMT Pro${price}`}</button><button class="secondary" id="restore-pro" ${proBusy ? 'disabled' : ''}>Restore Purchases</button><p class="purchase-footnote">Payment is charged securely by Apple. This is a non-consumable purchase and can be restored on devices using the same Apple Account. The MRCP benefit is limited to one claim per verified original purchase and does not renew automatically.</p></main>`;
+  const availability = proProduct.available ? 'One payment. Lifetime access.' : (proProduct.message || `Checking ${STORE_NAME} availability…`);
+  return `${header()}<main class="content"><section class="pro-hero"><div class="pro-badge">A+</div><span class="eyebrow">ONE-OFF PURCHASE</span><h2>Unlock AMT Pro Lifetime</h2><p>${escapeHTML(availability)}</p></section><section class="pro-feature-list" aria-label="AMT Pro features"><div><span>✓</span><p><b>12 months AMT MRCP All Access</b><small>Part 1 and Part 2, activated with your AMT MRCP account</small></p></div><div><span>✓</span><p><b>AMT Take Mode</b><small>Structured, device-only acute take workspace</small></p></div><div><span>✓</span><p><b>Complete clinical timer set</b><small>All manual review timer presets</small></p></div><div><span>✓</span><p><b>Unlimited favourites</b><small>Keep every pathway you need close at hand</small></p></div><div><span>✓</span><p><b>Encrypted personal notes</b><small>Biometric or device-passcode protected</small></p></div><div><span>✓</span><p><b>AMT Pro starter questions</b><small>MRCP Part 2 practice with explanations</small></p></div></section>${proMessage ? `<div class="purchase-message" role="status">${escapeHTML(proMessage)}</div>` : ''}<button class="primary purchase-button" id="purchase-pro" ${!proProduct.available || proBusy ? 'disabled' : ''}>${proBusy ? `Contacting ${STORE_NAME}…` : `Unlock AMT Pro${price}`}</button><button class="secondary" id="restore-pro" ${proBusy ? 'disabled' : ''}>Restore Purchases</button><p class="purchase-footnote">Payment is charged securely by ${STORE_NAME}. This is a non-consumable purchase and can be restored on devices using the same ${STORE_ACCOUNT}. The MRCP benefit is limited to one claim per verified original purchase and does not renew automatically.</p></main>`;
 }
 
 function moreView() {
-  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">APP-EXCLUSIVE TOOLS</span><h2>More</h2></div><section class="menu-list"><button data-tab="notes"><b>Face ID-secured notes ${proEntitled ? '' : '· AMT Pro'}</b><span>Encrypted device-only notes ›</span></button><button data-tab="pro"><b>AMT Pro ${proEntitled ? '· Unlocked' : 'Lifetime'}</b><span>${proEntitled ? 'Manage features and claim the MRCP year' : 'See features, price and purchase options'} ›</span></button><button id="open-site-more"><b>Complete live website ↗</b><span>Securely opens acutemedicaltake.org in the in-app browser</span></button><div><b>Siri and widgets</b><span>Quick pathways, emergencies, favourites and timer actions are available from iOS.</span></div><div><b>Version</b><span>1.0.0 (9) App Store review build</span></div></section>${governanceBox()}</main>`;
+  const nativeExtras = IS_ANDROID ? 'Android notifications and tablet layout' : 'Siri and widgets';
+  const nativeExtrasDetail = IS_ANDROID ? 'Local timer alerts and a wide-screen dashboard are available on supported devices.' : 'Quick pathways, emergencies, favourites and timer actions are available from iOS.';
+  const version = IS_ANDROID ? '1.1.0 (2) Google Play build' : '1.1.0 (9) App Store review build';
+  return `${header()}<main class="content"><div class="page-title"><span class="eyebrow">APP-EXCLUSIVE TOOLS</span><h2>More</h2></div><section class="menu-list"><button data-tab="notes"><b>Device-secured notes ${proEntitled ? '' : '· AMT Pro'}</b><span>Encrypted device-only notes ›</span></button><button data-tab="pro"><b>AMT Pro ${proEntitled ? '· Unlocked' : 'Lifetime'}</b><span>${proEntitled ? 'Manage features and claim the MRCP year' : 'See features, price and purchase options'} ›</span></button><button id="open-site-more"><b>Complete live website ↗</b><span>Securely opens acutemedicaltake.org in the in-app browser</span></button><div><b>${nativeExtras}</b><span>${nativeExtrasDetail}</span></div><div><b>Version</b><span>${version}</span></div></section>${governanceBox()}</main>`;
 }
 
 function bottomNav() {
@@ -174,8 +185,8 @@ function bottomNav() {
   return `<nav class="bottom-nav" aria-label="App navigation">${items.map(([id, icon, label]) => `<button class="${currentTab === id ? 'active' : ''}" data-tab="${id}"><span>${icon}</span><small>${label}</small></button>`).join('')}</nav>`;
 }
 
-function ipadSidebar() {
-  return `<aside class="ipad-sidebar" aria-label="iPad dashboard"><div class="eyebrow">IPAD DASHBOARD</div><h2>Acute Take</h2><button data-tab="take">Take Mode</button><button data-tab="timers">Active timer ${activeTimer ? `· ${formatDuration(timerRemaining(activeTimer))}` : ''}</button><button data-tab="offline">Offline emergencies</button><button data-tab="saved">Favourites · ${favourites.size}</button><button data-tab="notes">Secured notes</button></aside>`;
+function tabletSidebar() {
+  return `<aside class="ipad-sidebar" aria-label="Tablet dashboard"><div class="eyebrow">TABLET DASHBOARD</div><h2>Acute Take</h2><button data-tab="take">Take Mode</button><button data-tab="timers">Active timer ${activeTimer ? `· ${formatDuration(timerRemaining(activeTimer))}` : ''}</button><button data-tab="offline">Offline emergencies</button><button data-tab="saved">Favourites · ${favourites.size}</button><button data-tab="notes">Secured notes</button></aside>`;
 }
 
 async function openURL(url) {
@@ -191,23 +202,31 @@ async function openLive(sectionId = '') {
   await openURL(label ? `${SITE}/?amt_section=${encodeURIComponent(label)}` : SITE);
 }
 
-async function openMRCPClaim(signedTransaction = '') {
+async function openMRCPClaim(purchaseProof = {}) {
   if (!Capacitor.isNativePlatform() || promotionBusy) return false;
   promotionBusy = true;
   promotionMessage = '';
   render();
   try {
-    let transaction = signedTransaction;
-    if (!transaction) {
-      const entitlement = await NativeFeatures.getAMTProPromotionTransaction();
-      transaction = entitlement.signedTransaction || '';
-    }
-    if (!transaction) throw new Error('Apple could not provide the verified purchase. Use Restore Purchases and try again.');
+    let entitlement = typeof purchaseProof === 'object' ? purchaseProof : { signedTransaction: purchaseProof };
+    const proof = IS_ANDROID ? entitlement.purchaseToken : entitlement.signedTransaction;
+    if (!proof) entitlement = await NativeFeatures.getAMTProPromotionTransaction();
+    if (IS_ANDROID && !entitlement.purchaseToken) throw new Error('Google Play could not provide the verified purchase. Use Restore Purchases and try again.');
+    if (!IS_ANDROID && !entitlement.signedTransaction) throw new Error('Apple could not provide the verified purchase. Use Restore Purchases and try again.');
+
+    const requestBody = IS_ANDROID
+      ? {
+          platform: 'android',
+          packageName: AMT_PRO_ANDROID_PACKAGE_NAME,
+          productId: AMT_PRO_ANDROID_PRODUCT_ID,
+          purchaseToken: entitlement.purchaseToken,
+        }
+      : { platform: 'ios', signedTransaction: entitlement.signedTransaction };
 
     const response = await fetch(AMT_MRCP_PROMOTION_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ signedTransaction: transaction })
+      body: JSON.stringify(requestBody)
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -311,10 +330,10 @@ function attachEvents() {
       if (result.entitled) {
         proEntitled = true;
         proMessage = 'Purchase complete. AMT Pro is unlocked.';
-        await openMRCPClaim(result.signedTransaction || '');
+        await openMRCPClaim(result);
         navigateTo(pendingProTab);
       } else {
-        proMessage = result.status === 'pending' ? 'Purchase pending approval. AMT Pro will unlock when Apple confirms it.' : 'Purchase cancelled. You have not been charged.';
+        proMessage = result.status === 'pending' ? `Purchase pending approval. AMT Pro will unlock when ${STORE_NAME} confirms it.` : 'Purchase cancelled. You have not been charged.';
       }
     } catch (error) {
       proMessage = error?.message || 'The purchase could not be completed. Please try again.';
@@ -331,8 +350,8 @@ function attachEvents() {
     try {
       const result = await NativeFeatures.restoreAMTPro();
       proEntitled = Boolean(result.entitled);
-      proMessage = proEntitled ? 'Purchase restored. AMT Pro is unlocked.' : 'No previous AMT Pro purchase was found for this Apple Account.';
-      if (proEntitled) await openMRCPClaim(result.signedTransaction || '');
+      proMessage = proEntitled ? 'Purchase restored. AMT Pro is unlocked.' : `No previous AMT Pro purchase was found for this ${STORE_ACCOUNT}.`;
+      if (proEntitled) await openMRCPClaim(result);
     } catch (error) {
       proMessage = error?.message || 'Purchases could not be restored. Please try again.';
     } finally {
@@ -351,7 +370,7 @@ function attachEvents() {
 function render() {
   clearInterval(ticker);
   const views = { home: homeView, take: takeView, timers: timersView, search: searchView, saved: savedView, offline: offlineView, notes: notesView, pro: proView, 'pro-content': proContentView, more: moreView };
-  app.innerHTML = `<div class="app-shell">${ipadSidebar()}<div class="app-main">${(views[currentTab] || homeView)()}${bottomNav()}</div></div>`;
+  app.innerHTML = `<div class="app-shell">${tabletSidebar()}<div class="app-main">${(views[currentTab] || homeView)()}${bottomNav()}</div></div>`;
   attachEvents();
   if (currentTab === 'timers' && activeTimer?.status === 'running') ticker = setInterval(() => { const clock = document.querySelector('#timer-clock'); if (clock) clock.textContent = formatDuration(timerRemaining(activeTimer)); }, 1000);
 }
