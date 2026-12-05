@@ -20,7 +20,7 @@ test('Build 9 contains only the iPhone/iPad app and widget targets', () => {
   assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = uk\.acutemedicine\.acutemedicaltake\.widgets;/);
   assert.doesNotMatch(project, /AMTWatch|watchOS|watchos|Embed Watch Content/);
   assert.equal((project.match(/CURRENT_PROJECT_VERSION = 9;/g) || []).length, 4);
-  assert.equal((project.match(/MARKETING_VERSION = 1\.0\.0;/g) || []).length, 4);
+  assert.equal((project.match(/MARKETING_VERSION = 1\.1\.0;/g) || []).length, 4);
 });
 
 test('Build 9 has no active WatchConnectivity code or Watch scheme', () => {
