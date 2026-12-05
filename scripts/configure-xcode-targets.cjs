@@ -1,4 +1,4 @@
-/* Idempotent project generator for the native review targets. Run after a fresh
+/* Idempotent project generator for the iPhone/iPad review targets. Run after a fresh
  * `cap add ios`; normal `cap sync ios` preserves the generated target entries. */
 const fs = require('node:fs');
 const xcode = require('xcode');
@@ -39,58 +39,16 @@ project.parse(error => {
     project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
     configure(target, {
       APPLICATION_EXTENSION_API_ONLY: 'YES', CODE_SIGN_ENTITLEMENTS: 'AMTWidgets/AMTWidgets.entitlements', CODE_SIGN_STYLE: 'Automatic',
-      CURRENT_PROJECT_VERSION: '2', DEVELOPMENT_TEAM: 'WY6W336UZG', GENERATE_INFOPLIST_FILE: 'NO', INFOPLIST_FILE: 'AMTWidgets/Info.plist',
+      CURRENT_PROJECT_VERSION: '7', DEVELOPMENT_TEAM: 'WY6W336UZG', GENERATE_INFOPLIST_FILE: 'NO', INFOPLIST_FILE: 'AMTWidgets/Info.plist',
       IPHONEOS_DEPLOYMENT_TARGET: '17.0', MARKETING_VERSION: '1.0.0', PRODUCT_BUNDLE_IDENTIFIER: 'uk.acutemedicine.acutemedicaltake.widgets',
       PRODUCT_NAME: '"$(TARGET_NAME)"', SDKROOT: 'iphoneos', SKIP_INSTALL: 'YES', SWIFT_VERSION: '5.0', TARGETED_DEVICE_FAMILY: '"1,2"'
-    });
-  }
-
-  let watchKey = project.findTargetKey('"AMTWatch"') || project.findTargetKey('AMTWatch');
-  if (!watchKey) {
-    const group = project.addPbxGroup(['AMTWatch/AMTWatchApp.swift', 'AMTWatch/Info.plist'], 'AMTWatch', '');
-    project.addToPbxGroup(group.uuid, rootGroup);
-    const target = project.addTarget('AMTWatch', 'watch2_app', 'AMTWatch', 'uk.acutemedicine.acutemedicaltake.watch');
-    project.addBuildPhase([], 'PBXSourcesBuildPhase', 'Sources', target.uuid);
-    project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
-    project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
-    configure(target, {
-      CODE_SIGN_STYLE: 'Automatic', CURRENT_PROJECT_VERSION: '2', DEVELOPMENT_TEAM: 'WY6W336UZG', GENERATE_INFOPLIST_FILE: 'NO',
-      INFOPLIST_FILE: 'AMTWatch/Info.plist', MARKETING_VERSION: '1.0.0', PRODUCT_BUNDLE_IDENTIFIER: 'uk.acutemedicine.acutemedicaltake.watch',
-      PRODUCT_NAME: '"$(TARGET_NAME)"', SDKROOT: 'watchos', SKIP_INSTALL: 'YES', SWIFT_VERSION: '5.0', TARGETED_DEVICE_FAMILY: '4', WATCHOS_DEPLOYMENT_TARGET: '10.0'
-    });
-  }
-
-  watchKey = project.findTargetKey('"AMTWatch"') || project.findTargetKey('AMTWatch');
-  const watchTarget = objects.PBXNativeTarget[watchKey];
-  for (const phase of watchTarget.buildPhases) {
-    if (objects.PBXSourcesBuildPhase[phase.value]) objects.PBXSourcesBuildPhase[phase.value].files = [];
-  }
-
-  let watchExtensionKey = project.findTargetKey('"AMTWatchExtension"') || project.findTargetKey('AMTWatchExtension');
-  if (!watchExtensionKey) {
-    const group = project.addPbxGroup(['AMTWatchExtension/Info.plist'], 'AMTWatchExtension');
-    project.addToPbxGroup(group.uuid, rootGroup);
-    const target = project.addTarget(
-      'AMTWatchExtension',
-      'watch2_extension',
-      'AMTWatchExtension',
-      'uk.acutemedicine.acutemedicaltake.watch.extension'
-    );
-    project.addBuildPhase(['AMTWatch/AMTWatchApp.swift'], 'PBXSourcesBuildPhase', 'Sources', target.uuid);
-    project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
-    project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
-    configure(target, {
-      APPLICATION_EXTENSION_API_ONLY: 'YES', CODE_SIGN_STYLE: 'Automatic', CURRENT_PROJECT_VERSION: '2', DEVELOPMENT_TEAM: 'WY6W336UZG',
-      GENERATE_INFOPLIST_FILE: 'NO', INFOPLIST_FILE: 'AMTWatchExtension/Info.plist', MARKETING_VERSION: '1.0.0',
-      PRODUCT_BUNDLE_IDENTIFIER: 'uk.acutemedicine.acutemedicaltake.watch.extension', PRODUCT_NAME: '"$(TARGET_NAME)"', SDKROOT: 'watchos',
-      SKIP_INSTALL: 'YES', SWIFT_VERSION: '5.0', TARGETED_DEVICE_FAMILY: '4', WATCHOS_DEPLOYMENT_TARGET: '10.0'
     });
   }
 
   for (const configuration of Object.values(objects.XCBuildConfiguration)) {
     if (!configuration?.buildSettings) continue;
     if (configuration.buildSettings.PRODUCT_BUNDLE_IDENTIFIER === 'uk.acutemedicine.acutemedicaltake') {
-      configuration.buildSettings.CURRENT_PROJECT_VERSION = '2';
+      configuration.buildSettings.CURRENT_PROJECT_VERSION = '6';
       configuration.buildSettings.MARKETING_VERSION = '1.0.0';
       configuration.buildSettings.CODE_SIGN_ENTITLEMENTS = 'App/App.entitlements';
       configuration.buildSettings.DEVELOPMENT_TEAM = 'WY6W336UZG';

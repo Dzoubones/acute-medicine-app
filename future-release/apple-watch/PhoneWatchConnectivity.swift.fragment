@@ -1,0 +1,21 @@
+// Reserved phone-side WatchConnectivity bridge for a future app release.
+// Reintroduce `import WatchConnectivity` in AMTNativeFeaturesPlugin.swift,
+// call this helper after updating the shared favourites/timer state, and
+// restore the delegate at file scope.
+
+if WCSession.isSupported() {
+    let session = WCSession.default
+    session.delegate = AMTWatchSessionDelegate.shared
+    session.activate()
+    try? session.updateApplicationContext([
+        "favourites": favourites,
+        "activeTimer": timer ?? [:]
+    ])
+}
+
+final class AMTWatchSessionDelegate: NSObject, WCSessionDelegate {
+    static let shared = AMTWatchSessionDelegate()
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+    func sessionDidDeactivate(_ session: WCSession) { session.activate() }
+}
