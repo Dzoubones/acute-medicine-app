@@ -69,13 +69,43 @@ jobs:
       - name: Build release App Bundle
         run: gradle -p android bundleRelease
 
+      - name: Decode Android upload keystore
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/acute-medical-take-upload.jks"
+
+      - name: Sign and verify release App Bundle
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$RUNNER_TEMP/acute-medical-take-upload.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            android/app/build/outputs/bundle/release/app-release.aab \
+            "$ANDROID_KEY_ALIAS"
+          jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-release.aab
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: acute-medical-take-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload unsigned release bundle
+      - name: Upload signed release bundle
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: acute-medical-take-release-aab-signed
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload unsigned release bundle for pull requests
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: acute-medical-take-release-aab-unsigned
