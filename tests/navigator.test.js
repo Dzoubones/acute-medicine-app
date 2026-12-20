@@ -4,7 +4,7 @@ import { mountNavigator } from '../src/navigator.js';
 
 function session(pro){
   const elements={};
-  const root={host:{parentElement:{}},querySelector:key=>elements[key]??={scrollIntoView(){}}};
+  const root={addEventListener(type,handler){this["on"+type]=handler},host:{parentElement:{}},querySelector:key=>elements[key]??={scrollIntoView(){}}};
   mountNavigator(root,pro,()=>{},()=>{},()=>root.upgrade=true);
   return {root,elements,go:action=>root.onclick({target:{dataset:{action:String(action)}}}),enter:(key,value)=>root.oninput({target:{dataset:{key},value}})};
 }
