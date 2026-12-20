@@ -1,4 +1,5 @@
 import './styles.css';
+import { showNavigator } from './navigator.js';
 import { Network } from '@capacitor/network';
 import { Browser } from '@capacitor/browser';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -117,7 +118,7 @@ function sectionCard(section) {
 }
 
 function homeView() {
-  return `${header()}<main class="content"><section class="hero"><span class="hero-kicker">Bundled native companion · works offline</span><h2>Acute medicine, organised for the take.</h2><p>Use device-only checklists, timers and offline summaries. Open the complete website separately when required.</p><div class="hero-actions"><button class="primary" data-tab="take">Start AMT Take Mode</button><button class="secondary" id="open-site">Open complete live website ↗</button></div></section><section class="quick-grid"><button class="quick danger" data-tab="offline"><span>⚡</span><b>Offline</b></button><button class="quick" data-tab="timers"><span>◷</span><b>Timers</b></button><button class="quick" data-tab="saved"><span>★</span><b>Favourites</b></button><button class="quick pro" data-tab="pro"><span>A+</span><b>AMT Pro</b></button></section><div class="section-heading"><div><span class="eyebrow">BUNDLED NAVIGATOR</span><h3>Clinical pathways</h3></div></div><section class="card-list">${sections.slice(0, 12).map(sectionCard).join('')}</section>${governanceBox()}</main>`;
+  return `${header()}<main class="content"><section class="hero"><span class="hero-kicker">Bundled native companion · works offline</span><h2>Acute medicine, organised for the take.</h2><p>Use device-only checklists, timers and offline summaries. Open the complete website separately when required.</p><div class="hero-actions"><button class="primary" data-tab="take">Start AMT Take Mode</button><button class="secondary" id="open-site">Open complete live website ↗</button></div></section><section class="menu-list"><button id="palliative-nav"><b>Palliative Care Navigator · Preview</b><span>Adult assessment, symptoms and care planning ›</span></button></section><section class="quick-grid"><button class="quick danger" data-tab="offline"><span>⚡</span><b>Offline</b></button><button class="quick" data-tab="timers"><span>◷</span><b>Timers</b></button><button class="quick" data-tab="saved"><span>★</span><b>Favourites</b></button><button class="quick pro" data-tab="pro"><span>A+</span><b>AMT Pro</b></button></section><div class="section-heading"><div><span class="eyebrow">BUNDLED NAVIGATOR</span><h3>Clinical pathways</h3></div></div><section class="card-list">${sections.slice(0, 12).map(sectionCard).join('')}</section>${governanceBox()}</main>`;
 }
 
 function savedView() {
@@ -282,6 +283,7 @@ function routeFromURL(url) {
 }
 
 function attachEvents() {
+  document.querySelector('#palliative-nav')?.addEventListener('click', () => showNavigator(proEntitled, openURL, () => navigateTo('pro')));
   document.querySelectorAll('[data-tab]').forEach(element => element.addEventListener('click', async () => { await safeHaptic(); navigateTo(element.dataset.tab); }));
   document.querySelectorAll('[data-open]').forEach(element => element.addEventListener('click', () => openLive(element.dataset.open)));
   document.querySelectorAll('[data-live-topic]').forEach(element => element.addEventListener('click', () => openLive(element.dataset.liveTopic)));
@@ -389,3 +391,4 @@ LocalNotifications.addListener('localNotificationActionPerformed', () => { curre
 if (Capacitor.isNativePlatform()) {
   try { const pending = await NativeFeatures.consumePendingRoute(); if (pending.route) routeFromURL(`acutemedicaltake://${pending.route}`); } catch (_) {}
 }
+
