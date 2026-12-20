@@ -66,20 +66,20 @@ export function mountNavigator(root, pro, openURL, close, upgrade) {
     if(page===7)root.querySelector('#review').textContent=data['Change since review']==='Death reported'?'Use the local verification of death policy. This tool cannot verify death.':'Recheck earlier findings and update the plan.';
   }
   function render(){
-    root.innerHTML='<style>'+css+'</style><section><header>'+btn('AMT  /  Home',-1)+btn('Symptoms',3)+btn('Close','close')+'</header><p>Clinical review preview · Fictional cases only. No identifiers. Entries clear on exit or reload.</p><div id="alert" aria-live="polite"></div>'+(page>=0?'<small>'+(page===7?'REVIEW':'STEP '+(page+1)+' OF 7')+'</small><h2>'+(stages[page]||'Review current plan')+'</h2><progress max="7" value="'+(page+1)+'"></progress>':'')+content()+(page>=0&&page<7?'<footer>'+btn('← Back',page-1)+btn(page===6?'Review plan':page===4&&!pro?'Review assessment': 'Next →',page===4&&!pro?7:page+1,'primary')+'</footer>'+ref(linkMap[page]):'')+btn('NICE NG31 · Recommendations ↗','nice','ref')+'</section>';
+    root.innerHTML='<style>'+css+'</style><section><header>'+btn('AMT  /  Home',-1)+btn('Symptoms',3)+btn('Close','close')+'</header><p>Training preview · Fictional cases only. Do not use for patient care or enter personal data. Entries clear on close or reload.</p><div id="alert" aria-live="polite"></div>'+(page>=0?'<small>'+(page===7?'REVIEW':'STEP '+(page+1)+' OF 7')+'</small><h2>'+(stages[page]||'Review current plan')+'</h2><progress max="7" value="'+(page+1)+'"></progress>':'')+content()+(page>=0&&page<7?'<footer>'+btn('← Back',page-1)+btn(page===6?'Review plan':page===4&&!pro?'Review assessment': 'Next →',page===4&&!pro?7:page+1,'primary')+'</footer>'+ref(linkMap[page]):'')+btn('NICE NG31 · Recommendations ↗','nice','ref')+'</section>';
     alerts();
     root.host.scrollTop=0;root.host.parentElement.scrollTop=0;
     if(page===3&&focus>=0)root.querySelector('#selected').scrollIntoView({block:'nearest'});
   }
-  root.oninput=e=>{
+  root.addEventListener('input',e=>{
     const el=e.target,k=el.dataset.key;
     if(el.id==='draft')drafts[mode]=el.value;
     if(!k)return;
     data[k]=el.type==='checkbox'?el.checked:el.value;
     drafts={};
     alerts();
-  };
-  root.onclick=async e=>{
+  });
+  root.addEventListener('click',async e=>{
     const id=e.target.dataset.action;
     if(!id)return;
     if(id==='close')return close();
@@ -104,7 +104,7 @@ export function mountNavigator(root, pro, openURL, close, upgrade) {
       page=+id;focus=-1;
     }else mode=id;
     render();
-  };
+  });
   render();
 }
 export function showNavigator(pro,openURL,upgrade){
@@ -117,7 +117,7 @@ export function showNavigator(pro,openURL,upgrade){
   const host=document.createElement('div');dialog.append(host);
   const printStyle=document.createElement('style');
   printStyle.textContent='@media print{body:has(dialog.amt-care) > :not(dialog.amt-care){display:none!important}dialog.amt-care[open]{position:static!important;height:auto!important;max-height:none!important;overflow:visible!important}}';
-  dialog.className='amt-care';dialog.append(printStyle);
+  dialog.className='amt-care';dialog.setAttribute('aria-label','Palliative Care Navigator');dialog.append(printStyle);
   mountNavigator(host.attachShadow({mode:'open'}),pro,openURL,close,()=>{if(confirm('Open AMT Pro? This clears the current session.')){dialog.close();upgrade();}});
   dialog.showModal();
 }
