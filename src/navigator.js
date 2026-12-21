@@ -1,3 +1,24 @@
+const niGuide = 'https://niformulary.hscni.net/download/80/palliative-care/16901/guidance-for-the-management-of-symptoms-in-adults-in-the-last-days-of-life';
+const examples = [
+  ['24-hour total','Oral morphine','Oral morphine',15,'×',2,'Two scheduled administrations in this example. No extra doses.'],
+  ['Syringe pump • 24 h','Oral morphine','Subcutaneous morphine',30,'÷',2,'This is the amount over the entire day. It is neither an hourly rate nor a volume. Never use this exercise to program a pump.'],
+  ['Oral breakthrough','Oral morphine','Oral morphine',30,'÷',6,'The guide also discusses a tenth. Choosing a fraction requires individual clinical review.'],
+  ['SC breakthrough','Subcutaneous morphine','Subcutaneous morphine',15,'÷',6,'Important distinction — the published case uses 2 mg after clinical rounding. The arithmetic result alone is not a prescription. Do not generalise this rounding.'],
+  ['Oxycodone route','Oral oxycodone','Subcutaneous oxycodone',10,'÷',2,'Table 1 route conversion for the same opioid.'],
+  ['Change opioid','Oral morphine','Subcutaneous diamorphine',30,'÷',3,'Table 1 approximate equivalence only. It does not establish a safe starting dose for a switch.']
+];
+function practicePanel(){
+  return '<details class="ni"><summary>NI opioid calculations · Practice</summary><p>Fixed adult training cases only. No assessment data is used. SC means subcutaneous. All quantities are in milligrams.</p>'+
+    '<p class="warn">Renal safety check — the NI guide advises against starting morphine below eGFR 60 mL/min. Changing renal function, toxicity, patches or mixed opioids are outside these exercises. Seek specialist review. Do not infer that an existing opioid must be stopped.</p>'+
+    examples.map(([title,from,to,amount,op,factor,note],i)=>
+      '<details><summary>'+title+'</summary><p>'+from+' · '+amount+' mg '+(i?'over 24 hours':'twice daily')+'</p><p>Find the '+(i===2||i===3?'example breakthrough amount':'24-hour total')+' for '+to.toLowerCase()+'.</p><button data-action="ni'+i+'">Show calculation</button><div role="status" aria-live="polite"></div><p>'+note+'</p></details>').join('')+
+    '<button class="ref" data-action="ni-source">Northern Ireland Formulary · March 2023 · Tables and worked examples, pp. 4–5 ↗</button></details>';
+}
+function workedExample(i){
+  const [,from,to,amount,op,factor]=examples[i];
+  const value=op==='×'?amount*factor:amount/factor;
+  return 'Training arithmetic only — '+from+' '+amount+' mg '+op+' '+factor+' = '+value+' mg ('+to.toLowerCase()+(i===2||i===3?', example fraction only':', total over 24 hours')+').';
+}
 const stages = ['Clinical assessment','Reversible causes','Goals of care','Symptom review','Anticipatory prescribing','Comfort care plan','Clinical documentation'];
 const features = ['Deterioration despite treatment','Reduced consciousness','Increasing weakness','Reduced intake','Difficulty swallowing','Changed breathing','Mottling','Increasing dependence','Reduced urine output'];
 const causes = ['Infection or sepsis','Hypoglycaemia','Hypercalcaemia','Opioid toxicity','Urinary retention','Constipation','Dehydration','Medication toxicity','Acute kidney injury','Hypoxia'].map(name=>'Cause • '+name);
@@ -49,12 +70,12 @@ export function mountNavigator(root, pro, openURL, close, upgrade) {
   }
   function content(){
     switch(page){
-      case -1:return '<div class="hero"><small>ADULTS · LAST DAYS OF LIFE</small><h2>Palliative Care Navigator</h2><p>Start with what has changed, or go straight to a symptom.</p>'+btn(Object.keys(data).length?'Continue assessment':'Start assessment',0,'primary')+'</div><div class="grid">'+btn('Review current plan',7)+btn('Emergency symptoms',3,'urgent')+btn('Anticipatory prescribing',4)+btn('Syringe driver guide','ref6')+btn('Comfort plan · Pro',5)+btn('Draft notes · Pro',6)+'</div><details><summary>All seven AMT pathways</summary>'+links.map((_,i)=>ref(i)).join('')+'</details>'+btn('Clear session and start again','reset');
+      case -1:return '<div class="hero"><small>ADULTS · LAST DAYS OF LIFE</small><h2>Palliative Care Navigator</h2><p>Start with what has changed, or go straight to a symptom.</p>'+btn(Object.keys(data).length?'Continue assessment':'Start assessment',0,'primary')+'</div><div class="grid">'+btn('Review current plan',7)+btn('Emergency symptoms',3,'urgent')+btn('Anticipatory prescribing',4)+btn('Syringe driver guide','ref6')+btn('Comfort plan · Pro',5)+btn('Draft notes · Pro',6)+'</div>'+practicePanel()+'<details><summary>All seven AMT pathways</summary>'+links.map((_,i)=>ref(i)).join('')+'</details>'+btn('Clear session and start again','reset');
       case 0:return field('Current concerns')+field('Relevant history')+'<h3>Observed features</h3>'+checks(features)+field('Clinical impression',['Improving','Uncertain','Possibly entering the last days of life']);
       case 1:return list(causes,['Possible contributor','Reviewed • unlikely','Uncertain','Not applicable'])+field('Reversible factors',['Possible','Uncertain','None apparent'])+field('Findings and treatment options');
       case 2:return '<p>Record CPR decisions separately from other treatment decisions. Check local law and policy.</p><details><summary>Conversation prompts</summary>'+talk.map(t=>'<p>'+t+'</p>').join('')+'</details>'+list(goals,['Discussed','Reviewed','Pending','Not applicable'])+field('Discussion and decisions');
       case 3:return '<p class="urgent">For an emergency, call for immediate clinical help and follow local protocols now.</p><div class="grid">'+symptoms.map((s,i)=>btn(s+(data[s]?' · '+data[s]:''),'sym'+i,i===focus?'primary':'')).join('')+'</div>'+(focus<0?'': '<article id="selected"><h3>'+symptoms[focus]+'</h3><p>'+prompts[focus]+'</p>'+field(symptoms[focus],['Active','Controlled','Absent','Uncertain'])+field(symptoms[focus]+' plan')+ref([2,3,4,5,5,2,1,1,5,0,4,1][focus])+'</article>');
-      case 4:return '<p>Review individual need, route, current symptoms and risks before administration. Check the local formulary and seek specialist advice where needed.</p>'+field('Medication context')+field('Renal function',['Impairment or changing function','Unknown','Reviewed • stable'])+field('Swallow',['Oral route available','Oral route unreliable','Unknown'])+field('Opioid exposure',['Naïve','Current or recent use','Unknown'])+field('Allergies and contraindications')+'<div id="med"></div>'+field('Prescribing review')+'<p>Calculators disabled pending clinical and pharmacy validation. No doses or prescriptions are generated.</p>'+ref(2);
+      case 4:return '<p>Review individual need, route, current symptoms and risks before administration. Check the local formulary and seek specialist advice where needed.</p>'+field('Medication context')+field('Renal function',['Impairment or changing function','Unknown','Reviewed • stable'])+field('Swallow',['Oral route available','Oral route unreliable','Unknown'])+field('Opioid exposure',['Naïve','Current or recent use','Unknown'])+field('Allergies and contraindications')+'<div id="med"></div>'+field('Prescribing review')+practicePanel()+ref(2);
       case 5:return list(comfort,['Reviewed','Action required','Pending','Not applicable'])+field('Agreed actions')+field('Reviewer and next review');
       case 6:return '<div class="grid">'+['Clinical note','SBAR','Family leaflet'].map(m=>btn(m,m,m===mode?'primary':'')).join('')+'</div><p>Edits are kept until assessment data changes. Check omissions before copying to an approved record.</p><textarea id="draft" aria-label="Editable draft">'+esc(drafts[mode]??generate())+'</textarea><div class="grid">'+btn('Copy draft','copy')+btn('Print / PDF','print')+'</div><p role="status"></p>';
       case 7:return '<p>Only this open session is available. Review changes at least every 24 hours or sooner if needed.</p>'+field('Change since review',['Improving','Stable','Deteriorating','Uncertain','Death reported'])+'<div id="review"></div>'+[...symptoms,...comfort].filter(s=>data[s]).map(s=>'<p>'+s+' · '+esc(data[s])+'</p>').join('')+btn('Reassess from the beginning',0,'primary');
@@ -82,6 +103,13 @@ export function mountNavigator(root, pro, openURL, close, upgrade) {
   root.addEventListener('click',async e=>{
     const id=e.target.dataset.action;
     if(!id)return;
+    if(id==='ni-source')return openURL(niGuide+'#page=4');
+    if(/^ni[0-5]$/.test(id)){
+      const output=e.target.nextElementSibling;
+      output.textContent=output.textContent?'':workedExample(Number(id.slice(2)));
+      e.target.textContent=output.textContent?'Hide calculation':'Show calculation';
+      return;
+    }
     if(id==='close')return close();
     if(id==='nice')return openURL('https://www.nice.org.uk/guidance/ng31/chapter/Recommendations');
     if(id.startsWith('ref'))return openURL('https://www.acutemedicaltake.org/?condition='+encodeURIComponent(links[+id.slice(3)])+'#pathways');
