@@ -29,3 +29,19 @@ test('All steps, independent symptom and cause, escaped draft, reassessment',asy
   await go(7);enter('Change since review','Improving');
   assert.match(elements['#alert'].innerHTML,/Reassess/);
 });
+test('NI fixed cases calculate independently of assessment and clear on second click',async()=>{
+  const {root,go,enter}=session(false);
+  for(const page of [-1,4]){
+    await go(page);
+    enter('Medication context','9999');
+    assert.match(root.innerHTML,/NI opioid calculations/);
+    for(const [i,value] of [30,15,5,2.5,5,10].entries()){
+      const target={dataset:{action:'ni'+i},nextElementSibling:{textContent:''}};
+      await root.onclick({target});
+      assert.ok(target.nextElementSibling.textContent.includes('= '+value+' mg ('));
+      assert.ok(!target.nextElementSibling.textContent.includes('9999'));
+      await root.onclick({target});
+      assert.equal(target.nextElementSibling.textContent,'');
+    }
+  }
+});
